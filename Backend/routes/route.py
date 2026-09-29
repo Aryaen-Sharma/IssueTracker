@@ -1,7 +1,10 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from typing import Annotated
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
+from jose import JWTError, jwt
 
 import auth
 from config.database import collection_issues, collection_users
@@ -21,18 +24,18 @@ def authenticate_user(username: str, password: str):
     return user
 
 
-def create_access_token(username: str, id: int, is_admin: bool, expire: auth.timedelta):
+def create_access_token(username: str, id: int, is_admin: bool, expire: timedelta):
     encode = {"sub": username, "id": id, "is_admin": is_admin}
-    expires = auth.datetime.utcnow() + expire
+    expires = datetime.now(timezone.utc) + expire
     encode.update({"exp": expires})
-    return auth.jwt.encode(encode, auth.SECRET_KEY, algorithm=auth.ALGORITHM)
+    return jwt.encode(encode, auth.SECRET_KEY, algorithm=auth.ALGORITHM)
 
 
 async def get_current_user(
-    token: auth.Annotated[str, auth.Depends(auth.oauth2_bearer)],
+    token: Annotated[str, Depends(auth.oauth2_bearer)],
 ):
     try:
-        payload = auth.jwt.decode(token, auth.SECRET_KEY, algorithms=[auth.ALGORITHM])
+        payload = jwt.decode(token, auth.SECRET_KEY, algorithms=[auth.ALGORITHM])
         username: str = payload.get("sub")
         user_id: str = payload.get("id")
 
@@ -48,7 +51,7 @@ async def get_current_user(
             "is_admin": payload.get("is_admin", False),
         }
 
-    except auth.JWTError:
+    except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Could not validate user."
         )
@@ -69,7 +72,7 @@ def _parse_object_id(id: str) -> ObjectId:
 # Get Issues
 @router.get("/")
 async def get_issues(
-    current_user: auth.Annotated[dict, Depends(get_current_user)],
+    current_user: Annotated[dict, Depends(get_current_user)],
     skip: int = 0,
     limit: int = 20,
 ):
@@ -77,7 +80,7 @@ async def get_issues(
     total = collection_issues.count_documents(query)
     # Sort by _id as a tiebreaker so pagination stays stable even when
     # several issues share the same created_at date (e.g. all seeded on
-    # signup) — otherwise MongoDB's tie order isn't guaranteed and the
+    # signup) â€” otherwise MongoDB's tie order isn't guaranteed and the
     # same issue could show up on more than one page.
     cursor = (
         collection_issues.find(query)
@@ -95,7 +98,7 @@ async def get_issues(
 
 # Get issue stats (counts by status/priority) for the dashboard chart
 @router.get("/stats")
-async def get_stats(current_user: auth.Annotated[dict, Depends(get_current_user)]):
+async def get_stats(current_user: Annotated[dict, Depends(get_current_user)]):
     pipeline = [
         {"$match": {"owner_id": current_user["id"]}},
         {
@@ -132,7 +135,7 @@ async def get_stats(current_user: auth.Annotated[dict, Depends(get_current_user)
 # Get single issue
 @router.get("/{id}")
 async def get_issue(
-    id: str, current_user: auth.Annotated[dict, Depends(get_current_user)]
+    id: str, current_user: Annotated[dict, Depends(get_current_user)]
 ):
     object_id = _parse_object_id(id)
     issue = collection_issues.find_one(
@@ -148,7 +151,7 @@ async def get_issue(
 # Post Issue
 @router.post("/createIssue", status_code=status.HTTP_201_CREATED)
 async def post_issue(
-    issue_Name: Issue, current_user: auth.Annotated[dict, Depends(get_current_user)]
+    issue_Name: Issue, current_user: Annotated[dict, Depends(get_current_user)]
 ):
     payload = dict(issue_Name)
     now = date.today().isoformat()
@@ -170,7 +173,7 @@ async def post_issue(
 async def patch_issue(
     id: str,
     issue: IssueUpdate,
-    current_user: auth.Annotated[dict, Depends(get_current_user)],
+    current_user: Annotated[dict, Depends(get_current_user)],
 ):
     object_id = _parse_object_id(id)
     update_data = issue.model_dump(exclude_unset=True)
@@ -190,7 +193,7 @@ async def patch_issue(
 # Delete Issue
 @router.delete("/{id}")
 async def delete_issue(
-    id: str, current_user: auth.Annotated[dict, Depends(get_current_user)]
+    id: str, current_user: Annotated[dict, Depends(get_current_user)]
 ):
     object_id = _parse_object_id(id)
     issue = collection_issues.find_one(
@@ -225,7 +228,7 @@ async def delete_issue(
 async def add_comment(
     id: str,
     comment: CommentCreate,
-    current_user: auth.Annotated[dict, Depends(get_current_user)],
+    current_user: Annotated[dict, Depends(get_current_user)],
 ):
     object_id = _parse_object_id(id)
     new_comment = {
@@ -249,7 +252,7 @@ async def add_comment(
 # Every new account gets a starter set of issues so the app isn't an empty
 # screen on first login. A few are marked "protected" (critical/high-
 # sensitivity items like security or production issues) and can only be
-# deleted by an admin — everything else behaves like a normal issue.
+# deleted by an admin â€” everything else behaves like a normal issue.
 def _sample_issues(owner_id: str) -> list[dict]:
     today = date.today().isoformat()
     starters = [
@@ -327,7 +330,7 @@ def _sample_issues(owner_id: str) -> list[dict]:
         },
         {
             "title": "Add loading skeleton to issue list",
-            "description": "Right now the list just shows a plain 'Loading…' message while fetching.",
+            "description": "Right now the list just shows a plain 'Loadingâ€¦' message while fetching.",
             "status": "Open",
             "priority": "Low",
             "labels": ["frontend"],
@@ -376,7 +379,7 @@ async def create_user(create_user_request: auth.CreateUserRequest):
 
 @router.post("/token")
 async def login_for_token(
-    form_data: auth.Annotated[auth.OAuth2PasswordRequestForm, auth.Depends()],
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 ):
     user = authenticate_user(form_data.username, form_data.password)
     if not user:
@@ -396,18 +399,18 @@ async def login_for_token(
         user["username"],
         owner_id,
         user.get("is_admin", False),
-        auth.timedelta(minutes=20),
+        timedelta(minutes=20),
     )
     return {"access_token": token, "token_type": "bearer", "user_id": owner_id}
 
 
 # Demo-only: lets the logged-in user flip their own admin flag so visitors
 # can try out the admin-only delete permission without a separate admin
-# account. A real app would never let a user grant themselves privileges —
+# account. A real app would never let a user grant themselves privileges â€”
 # this exists purely to demo the server-side authorization check below.
 @router.post("/toggle-admin-demo")
 async def toggle_admin_demo(
-    current_user: auth.Annotated[dict, Depends(get_current_user)],
+    current_user: Annotated[dict, Depends(get_current_user)],
 ):
     user = collection_users.find_one({"_id": ObjectId(current_user["id"])})
     if not user:
@@ -421,7 +424,7 @@ async def toggle_admin_demo(
     )
 
     token = create_access_token(
-        user["username"], str(user["_id"]), new_is_admin, auth.timedelta(minutes=20)
+        user["username"], str(user["_id"]), new_is_admin, timedelta(minutes=20)
     )
     return {"access_token": token, "token_type": "bearer", "is_admin": new_is_admin}
 
@@ -431,7 +434,7 @@ async def toggle_admin_demo(
 @router.patch("/me/password")
 async def change_password(
     payload: auth.ChangePasswordRequest,
-    current_user: auth.Annotated[dict, Depends(get_current_user)],
+    current_user: Annotated[dict, Depends(get_current_user)],
 ):
     user = collection_users.find_one({"_id": ObjectId(current_user["id"])})
     if not user:

@@ -1,0 +1,13 @@
+[lint]
+# E/W = pycodestyle errors/warnings, F = Pyflakes, I = isort
+select = ["E", "W", "F", "I"]
+
+# E501 line-too-long: FastAPI dependency injections and MongoDB pipelines
+# regularly exceed 88 chars; suppress rather than wrap at awkward points.
+# BLE001: catching broad Exception is intentional in _parse_object_id.
+# DTZ011: date.today() is fine for a date-only field (no timezone needed).
+ignore = ["E501", "BLE001", "DTZ011"]
+
+[format]
+# Keep double quotes consistent with the rest of the codebase.
+quote-style = "double"

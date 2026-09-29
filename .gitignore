@@ -18,6 +18,8 @@ dist-ssr
 
 # Test artifacts
 .pytest_cache
+.coverage
+htmlcov
 test-results
 playwright-report
 blob-report

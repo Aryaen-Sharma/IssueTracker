@@ -27,7 +27,9 @@ def test_non_admin_cannot_delete_protected_issue(client, auth_headers):
     assert still_there.status_code == 200
 
 
-def test_admin_can_delete_protected_issue_after_toggling_demo_flag(client, auth_headers):
+def test_admin_can_delete_protected_issue_after_toggling_demo_flag(
+    client, auth_headers
+):
     issue_id = _get_protected_issue_id(client, auth_headers)
 
     toggle = client.post("/auth/toggle-admin-demo", headers=auth_headers)
@@ -45,7 +47,12 @@ def test_admin_can_delete_protected_issue_after_toggling_demo_flag(client, auth_
 def test_non_protected_issue_can_always_be_deleted(client, auth_headers):
     create = client.post(
         "/auth/createIssue",
-        json={"title": "Normal issue", "description": "d", "status": "Open", "priority": "Low"},
+        json={
+            "title": "Normal issue",
+            "description": "d",
+            "status": "Open",
+            "priority": "Low",
+        },
         headers=auth_headers,
     )
     issue_id = create.json()["id"]
@@ -61,7 +68,9 @@ def test_client_cannot_set_is_protected_via_patch(client, auth_headers):
     issue_id = _get_protected_issue_id(client, auth_headers)
 
     # try to sneak is_protected: false into the patch payload
-    client.patch(f"/auth/{issue_id}", json={"is_protected": False}, headers=auth_headers)
+    client.patch(
+        f"/auth/{issue_id}", json={"is_protected": False}, headers=auth_headers
+    )
 
     fetched = client.get(f"/auth/{issue_id}", headers=auth_headers).json()
     assert fetched["is_protected"] is True

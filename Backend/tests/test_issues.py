@@ -31,7 +31,12 @@ def test_create_and_fetch_issue(client, auth_headers):
 def test_update_issue_fields(client, auth_headers):
     create = client.post(
         "/auth/createIssue",
-        json={"title": "Original title", "description": "d", "status": "Open", "priority": "Low"},
+        json={
+            "title": "Original title",
+            "description": "d",
+            "status": "Open",
+            "priority": "Low",
+        },
         headers=auth_headers,
     )
     issue_id = create.json()["id"]
@@ -54,7 +59,12 @@ def test_update_issue_fields(client, auth_headers):
 def test_delete_issue_removes_it(client, auth_headers):
     create = client.post(
         "/auth/createIssue",
-        json={"title": "Temp issue", "description": "d", "status": "Open", "priority": "Low"},
+        json={
+            "title": "Temp issue",
+            "description": "d",
+            "status": "Open",
+            "priority": "Low",
+        },
         headers=auth_headers,
     )
     issue_id = create.json()["id"]
@@ -78,8 +88,12 @@ def test_get_issue_invalid_id_returns_400(client, auth_headers):
 
 def test_pagination_respects_skip_and_limit(client, auth_headers):
     # the account already has 10 seeded issues; fetch in two pages of 4
-    page1 = client.get("/auth/", params={"skip": 0, "limit": 4}, headers=auth_headers).json()
-    page2 = client.get("/auth/", params={"skip": 4, "limit": 4}, headers=auth_headers).json()
+    page1 = client.get(
+        "/auth/", params={"skip": 0, "limit": 4}, headers=auth_headers
+    ).json()
+    page2 = client.get(
+        "/auth/", params={"skip": 4, "limit": 4}, headers=auth_headers
+    ).json()
 
     assert page1["total"] == 10
     assert len(page1["items"]) == 4
@@ -93,13 +107,20 @@ def test_pagination_respects_skip_and_limit(client, auth_headers):
 def test_add_comment_to_issue(client, auth_headers):
     create = client.post(
         "/auth/createIssue",
-        json={"title": "Needs discussion", "description": "d", "status": "Open", "priority": "Medium"},
+        json={
+            "title": "Needs discussion",
+            "description": "d",
+            "status": "Open",
+            "priority": "Medium",
+        },
         headers=auth_headers,
     )
     issue_id = create.json()["id"]
 
     comment = client.post(
-        f"/auth/{issue_id}/comments", json={"body": "Looks good to me"}, headers=auth_headers
+        f"/auth/{issue_id}/comments",
+        json={"body": "Looks good to me"},
+        headers=auth_headers,
     )
     assert comment.status_code == 201
     assert len(comment.json()["comments"]) == 1
@@ -119,10 +140,13 @@ def test_users_cannot_see_each_others_issues(client, auth_headers):
     """Each account's issues are scoped by owner_id — a second account
     should never see the first account's data."""
     import uuid
+
     from config.database import collection_issues, collection_users
 
     other_username = "pytest_" + uuid.uuid4().hex[:10]
-    client.post("/auth/user", json={"username": other_username, "password": "testpass123"})
+    client.post(
+        "/auth/user", json={"username": other_username, "password": "testpass123"}
+    )
     other_login = client.post(
         "/auth/token", data={"username": other_username, "password": "testpass123"}
     )

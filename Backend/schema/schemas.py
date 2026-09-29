@@ -15,5 +15,6 @@ def individual_serial(issue) -> dict:
         "comments": issue.get("comments", []),
     }
 
+
 def list_serial(issues) -> list:
     return [individual_serial(issue) for issue in issues]

@@ -1,9 +1,11 @@
 from pydantic import BaseModel
 
+
 class Comment(BaseModel):
     body: str
     author: str | None = None
     created_at: str | None = None
+
 
 class Issue(BaseModel):
     title: str
@@ -19,6 +21,7 @@ class Issue(BaseModel):
     created_at: str | None = None
     updated_at: str | None = None
 
+
 class IssueUpdate(BaseModel):
     # is_protected is intentionally not editable here — it's set once at
     # creation time so a regular user can't unprotect their own issue to
@@ -33,6 +36,7 @@ class IssueUpdate(BaseModel):
     assignee: str | None = None
     created_at: str | None = None
     updated_at: str | None = None
+
 
 class CommentCreate(BaseModel):
     body: str

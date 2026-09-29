@@ -134,9 +134,7 @@ async def get_stats(current_user: Annotated[dict, Depends(get_current_user)]):
 
 # Get single issue
 @router.get("/{id}")
-async def get_issue(
-    id: str, current_user: Annotated[dict, Depends(get_current_user)]
-):
+async def get_issue(id: str, current_user: Annotated[dict, Depends(get_current_user)]):
     object_id = _parse_object_id(id)
     issue = collection_issues.find_one(
         {"_id": object_id, "owner_id": current_user["id"]}

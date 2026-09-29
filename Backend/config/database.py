@@ -34,8 +34,10 @@ def _connect() -> MongoClient:
         print("[database] Connected to MongoDB Atlas.")
         return client
     except PyMongoError as exc:
-        print(f"[database] Atlas connection failed ({exc.__class__.__name__}: {exc}); "
-              f"trying local fallback at {LOCAL_URI}.")
+        print(
+            f"[database] Atlas connection failed ({exc.__class__.__name__}: {exc}); "
+            f"trying local fallback at {LOCAL_URI}."
+        )
 
     if os.getenv("VERCEL"):
         raise RuntimeError(

@@ -1,0 +1,17 @@
+name: Keep the demo awake
+
+# Atlas pauses a free cluster after 30 days without a connection, and opening
+# the API makes it connect. This run fails if the demo is on its backup
+# database, which means the cluster needs to be resumed in Atlas.
+on:
+  schedule:
+    - cron: "23 14 * * 1" # every Monday
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsS --retry 3 --max-time 60 https://issue-tracker-lime-seven.vercel.app/auth/health | tee health.json
+          grep -q '"mongodb"' health.json

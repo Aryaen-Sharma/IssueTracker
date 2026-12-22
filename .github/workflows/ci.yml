@@ -79,6 +79,15 @@ jobs:
         working-directory: Backend
         run: pytest --tb=short -v
 
+      # The same tests with no MongoDB, so the backup can't drift away from it.
+      - name: Run pytest on the backup database
+        working-directory: Backend
+        env:
+          VERCEL: "1" # skips the local MongoDB, like production
+        run: |
+          python -c "from config.database import USING_BACKUP; assert USING_BACKUP"
+          pytest --tb=short -q --no-cov
+
       - name: Upload coverage report
         if: matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4

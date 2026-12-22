@@ -89,3 +89,84 @@ def test_toggle_admin_demo_is_idempotent_flip(client, auth_headers):
         headers={"Authorization": f"Bearer {first.json()['access_token']}"},
     )
     assert second.json()["is_admin"] is False
+
+
+def _switch_admin(client, headers):
+    toggle = client.post("/auth/toggle-admin-demo", headers=headers)
+    return {"Authorization": f"Bearer {toggle.json()['access_token']}"}
+
+
+def test_admin_can_delete_every_protected_issue(client, auth_headers):
+    admin_headers = _switch_admin(client, auth_headers)
+    issues = client.get("/auth/", headers=admin_headers).json()["items"]
+
+    for issue in issues:
+        if issue["is_protected"]:
+            response = client.delete(f"/auth/{issue['id']}", headers=admin_headers)
+            assert response.status_code == 200
+
+    left = client.get("/auth/", headers=admin_headers).json()
+    assert left["total"] == 7
+    assert not any(issue["is_protected"] for issue in left["items"])
+
+
+def test_issue_created_as_protected_needs_an_admin_too(client, auth_headers):
+    create = client.post(
+        "/auth/createIssue",
+        json={
+            "title": "Mine, but protected",
+            "description": "d",
+            "status": "Open",
+            "is_protected": True,
+        },
+        headers=auth_headers,
+    )
+
+    response = client.delete(f"/auth/{create.json()['id']}", headers=auth_headers)
+    assert response.status_code == 403
+
+
+def test_protected_issue_can_still_be_edited_and_commented_on(client, auth_headers):
+    issue_id = _get_protected_issue_id(client, auth_headers)
+
+    edit = client.patch(
+        f"/auth/{issue_id}", json={"status": "Closed"}, headers=auth_headers
+    )
+    comment = client.post(
+        f"/auth/{issue_id}/comments", json={"body": "Done"}, headers=auth_headers
+    )
+
+    assert edit.status_code == 200
+    assert comment.status_code == 201
+    assert comment.json()["status"] == "Closed"
+    assert comment.json()["is_protected"] is True
+
+
+def test_switching_admin_off_brings_the_rule_back(client, auth_headers):
+    issue_id = _get_protected_issue_id(client, auth_headers)
+    user_headers = _switch_admin(client, _switch_admin(client, auth_headers))
+
+    response = client.delete(f"/auth/{issue_id}", headers=user_headers)
+    assert response.status_code == 403
+
+
+def test_admin_is_remembered_at_the_next_login(client, test_user, auth_headers):
+    issue_id = _get_protected_issue_id(client, auth_headers)
+    _switch_admin(client, auth_headers)
+
+    login = client.post("/auth/token", data=test_user).json()
+    headers = {"Authorization": f"Bearer {login['access_token']}"}
+
+    assert client.delete(f"/auth/{issue_id}", headers=headers).status_code == 200
+
+
+def test_admin_switch_only_changes_your_own_account(
+    client, auth_headers, other_user, other_headers
+):
+    _switch_admin(client, auth_headers)
+    issue_id = _get_protected_issue_id(client, other_headers)
+
+    login = client.post("/auth/token", data=other_user).json()
+    headers = {"Authorization": f"Bearer {login['access_token']}"}
+
+    assert client.delete(f"/auth/{issue_id}", headers=headers).status_code == 403

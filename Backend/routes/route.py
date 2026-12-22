@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 
@@ -73,8 +73,8 @@ def _parse_object_id(id: str) -> ObjectId:
 @router.get("/")
 async def get_issues(
     current_user: Annotated[dict, Depends(get_current_user)],
-    skip: int = 0,
-    limit: int = 20,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=0)] = 20,
 ):
     query = {"owner_id": current_user["id"]}
     total = collection_issues.count_documents(query)

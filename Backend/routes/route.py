@@ -80,7 +80,7 @@ async def get_issues(
     total = collection_issues.count_documents(query)
     # Sort by _id as a tiebreaker so pagination stays stable even when
     # several issues share the same created_at date (e.g. all seeded on
-    # signup) â€” otherwise MongoDB's tie order isn't guaranteed and the
+    # signup) — otherwise MongoDB's tie order isn't guaranteed and the
     # same issue could show up on more than one page.
     cursor = (
         collection_issues.find(query)
@@ -250,7 +250,7 @@ async def add_comment(
 # Every new account gets a starter set of issues so the app isn't an empty
 # screen on first login. A few are marked "protected" (critical/high-
 # sensitivity items like security or production issues) and can only be
-# deleted by an admin â€” everything else behaves like a normal issue.
+# deleted by an admin — everything else behaves like a normal issue.
 def _sample_issues(owner_id: str) -> list[dict]:
     today = date.today().isoformat()
     starters = [
@@ -328,7 +328,7 @@ def _sample_issues(owner_id: str) -> list[dict]:
         },
         {
             "title": "Add loading skeleton to issue list",
-            "description": "Right now the list just shows a plain 'Loadingâ€¦' message while fetching.",
+            "description": "Right now the list just shows a plain 'Loading…' message while fetching.",
             "status": "Open",
             "priority": "Low",
             "labels": ["frontend"],
@@ -404,7 +404,7 @@ async def login_for_token(
 
 # Demo-only: lets the logged-in user flip their own admin flag so visitors
 # can try out the admin-only delete permission without a separate admin
-# account. A real app would never let a user grant themselves privileges â€”
+# account. A real app would never let a user grant themselves privileges —
 # this exists purely to demo the server-side authorization check below.
 @router.post("/toggle-admin-demo")
 async def toggle_admin_demo(

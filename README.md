@@ -2,7 +2,7 @@
 
 A full-stack issue tracker built with **React** and **FastAPI**, backed by **MongoDB Atlas** and deployed on **Vercel**. Users sign up, manage their own issues, comment on them, and view stats — with a role-based permission rule that stops non-admins from deleting sensitive issues.
 
-> **Live demo:** https://issue-tracker-sharm4.vercel.app
+> **Live demo:** https://issue-tracker-lime-seven.vercel.app
 
 ![Demo walkthrough](docs/demo.gif)
 
@@ -57,6 +57,7 @@ IssueTracker/
 │   ├── main.py               # App entry point, CORS config
 │   ├── auth.py               # JWT settings, password hashing, request models
 │   ├── config/database.py    # MongoDB connection (Atlas, local fallback)
+│   ├── config/backup_db.py   # JSON-file backup for when MongoDB is down
 │   ├── models/issues.py      # Pydantic models
 │   ├── schema/schemas.py     # Mongo document → JSON serializers
 │   ├── routes/route.py       # All API routes + sample-data seeding
@@ -122,7 +123,7 @@ MONGO_USER=<atlas user>
 MONGO_PASS=<atlas password>
 ```
 
-If Atlas is unreachable, the backend falls back to a local MongoDB at `mongodb://localhost:27017` so you can still work offline.
+If Atlas is unreachable, the backend falls back to a local MongoDB at `mongodb://localhost:27017` so you can still work offline. If there's no MongoDB at all, it uses the JSON-file backup described [below](#when-mongodb-is-down).
 
 **2. Backend**
 
@@ -151,7 +152,7 @@ There's also a root-level `npm run dev` that starts both at once with `concurren
 
 ## Tests
 
-**API tests (pytest)** — 21 tests covering auth, CRUD, pagination, comments, stats, data isolation between users, and the admin permission rule. They run against a separate `issue_tracker_test_db` database, so they never touch real data.
+**API tests (pytest)** — 225 tests covering auth, CRUD, pagination, comments, stats, data isolation between users, the admin permission rule, and the backup database. They run against a separate `issue_tracker_test_db` database, so they never touch real data. CI runs them twice: once on MongoDB and once on the backup.
 
 ```bash
 cd Backend
@@ -188,6 +189,12 @@ Deployed as a single Vercel project using [Vercel Services](https://vercel.com/d
 Because both services share a domain, the frontend uses relative API paths in production and no CORS configuration is needed. `SECRET_KEY`, `ALGORITHM`, `MONGO_USER`, and `MONGO_PASS` are set as environment variables in the Vercel project.
 
 One deployment gotcha worth noting: MongoDB Atlas blocks connections from unknown IPs, and Vercel functions don't have static ones, so the cluster's network access list has to allow `0.0.0.0/0`.
+
+### When MongoDB is down
+
+Atlas pauses a free cluster after 30 days without a connection, and that used to crash the API on startup. Now the backend switches to `config/backup_db.py`. It has the same methods the routes already call, but it keeps each collection in a JSON text file. The login page tells visitors when they're on the backup. Vercel clears those files whenever the server restarts, so accounts and issues made there are temporary.
+
+A weekly GitHub Action (`keep-awake.yml`) opens the API so Atlas sees a connection. The run fails if the demo is on the backup, which means the cluster needs to be resumed.
 
 ---
 

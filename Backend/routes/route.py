@@ -7,11 +7,18 @@ from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 
 import auth
-from config.database import collection_issues, collection_users
+from config.database import USING_BACKUP, collection_issues, collection_users
 from models.issues import CommentCreate, Issue, IssueUpdate
 from schema.schemas import individual_serial, list_serial
 
 router = APIRouter()
+
+
+# The login page uses this to say when the app is on the backup database, and
+# .github/workflows/keep-awake.yml opens it weekly so Atlas sees a connection.
+@router.get("/health")
+async def health():
+    return {"database": "backup" if USING_BACKUP else "mongodb"}
 
 
 ### AUTH HELPERS ###

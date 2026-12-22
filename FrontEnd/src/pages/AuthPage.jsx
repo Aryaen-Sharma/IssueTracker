@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import api from '../api'
 import GitHubLink from '../components/GitHubLink'
 import { useAuth } from '../context/useAuth'
 import { useToast } from '../context/useToast'
@@ -12,6 +13,15 @@ const AuthPage = () => {
   const [mode, setMode] = useState('login') // 'login' or 'signup'
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [onBackup, setOnBackup] = useState(false)
+
+  // Asking as soon as the page opens also wakes the server up before the form is sent.
+  useEffect(() => {
+    api
+      .get('/auth/health')
+      .then((response) => setOnBackup(response.data.database === 'backup'))
+      .catch(() => {}) // if the API is down, the form shows its own error
+  }, [])
 
   if (isLoggedIn) return <Navigate to="/" replace />
 
@@ -41,6 +51,13 @@ const AuthPage = () => {
         <p className="auth-subtitle">
           {mode === 'login' ? 'Log in to see your issues' : 'Create an account to get started'}
         </p>
+
+        {onBackup && (
+          <div className="alert alert-warning" role="status">
+            The main database is offline, so this is running on a temporary backup. You can still sign up and try
+            everything, but older accounts won't work and anything you add will be cleared later.
+          </div>
+        )}
 
         <form onSubmit={handleSubmit}>
           <div className="field">

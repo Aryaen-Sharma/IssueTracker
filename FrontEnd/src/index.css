@@ -561,6 +561,12 @@ input, select {
   color: var(--danger-hover);
 }
 
+.alert-warning {
+  background-color: rgba(224, 166, 62, 0.12);
+  border: 1px solid rgba(224, 166, 62, 0.45);
+  margin-bottom: 1rem;
+}
+
 /* ---------- Issues list ---------- */
 
 .list-header {

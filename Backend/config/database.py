@@ -4,6 +4,8 @@ from dotenv import load_dotenv
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
+from config.backup_db import BackupCollection
+
 load_dotenv()
 
 ATLAS_URI = (
@@ -20,13 +22,13 @@ LOCAL_URI = os.getenv("MONGO_LOCAL_URI", "mongodb://localhost:27017")
 DB_NAME = os.getenv("MONGO_DB_NAME", "issue_tracker_db")
 
 
-def _connect() -> MongoClient:
+def _connect() -> MongoClient | None:
     """Connect to MongoDB Atlas. Locally, fall back to a local MongoDB
     instance if Atlas is unreachable (e.g. DNS failure, no internet, bad
     credentials), so the app still runs for local development without a
-    cloud connection. In production (Vercel) there is no local Mongo to
-    fall back to, so a bad Atlas connection will raise clearly instead of
-    failing later with a confusing error.
+    cloud connection. Returns None if there's no MongoDB at all, which
+    happens in production when Atlas pauses the free cluster (30 days
+    without a connection). The app then runs on the backup files below.
     """
     try:
         client = MongoClient(ATLAS_URI, serverSelectionTimeoutMS=5000)
@@ -40,11 +42,13 @@ def _connect() -> MongoClient:
         )
 
     if os.getenv("VERCEL"):
-        raise RuntimeError(
-            "Could not connect to MongoDB Atlas. Check MONGO_USER/MONGO_PASS "
-            "in the Vercel project's environment variables (the password may "
-            "be stale or the Atlas IP access list may be blocking Vercel)."
+        # There's no local MongoDB on Vercel, so don't wait for one.
+        print(
+            "[database] Resume the cluster in Atlas if it's paused. Otherwise "
+            "check MONGO_USER/MONGO_PASS in the Vercel project's environment "
+            "variables and the Atlas IP access list."
         )
+        return None
 
     try:
         client = MongoClient(LOCAL_URI, serverSelectionTimeoutMS=3000)
@@ -52,15 +56,20 @@ def _connect() -> MongoClient:
         print("[database] Connected to local MongoDB.")
         return client
     except PyMongoError as exc:
-        raise RuntimeError(
-            "Could not connect to MongoDB Atlas or a local MongoDB instance. "
-            "Start a local MongoDB server (e.g. `mongod` on port 27017) or fix "
-            "the Atlas connection string in .env."
-        ) from exc
+        print(f"[database] Local MongoDB failed too ({exc.__class__.__name__}).")
+        return None
 
 
 client = _connect()
-db = client[DB_NAME]
+USING_BACKUP = client is None
 
-collection_issues = db["Issues_List"]
-collection_users = db["Users"]
+if USING_BACKUP:
+    # shortcut: stays on the backup until the server restarts, even if Atlas
+    # comes back first. Retry Atlas here if this ever holds data that matters.
+    print("[database] Using the temporary backup files.")
+    collection_issues = BackupCollection(f"{DB_NAME}.Issues_List")
+    collection_users = BackupCollection(f"{DB_NAME}.Users")
+else:
+    db = client[DB_NAME]
+    collection_issues = db["Issues_List"]
+    collection_users = db["Users"]

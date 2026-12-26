@@ -448,8 +448,10 @@ async def change_password(
         )
 
     if not auth.bcrypt_context.verify(payload.current_password, user["hashed_pass"]):
+        # Not a 401: the login itself is fine, and the frontend signs people
+        # out on any 401.
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Current password is incorrect",
         )
 

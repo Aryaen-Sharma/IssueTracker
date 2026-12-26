@@ -54,6 +54,21 @@ test.describe('Issue Tracker', () => {
     await expect(page.getByText('Add rate limiting to login endpoint')).toBeVisible()
   })
 
+  test('a wrong current password shows an error and keeps you signed in', async ({ page }) => {
+    await signUp(page, newUsername())
+    await page.getByRole('link', { name: 'Settings' }).click()
+
+    await page.locator('#current_password').fill('not-my-password')
+    await page.locator('#new_password').fill('newPass123')
+    await page.locator('#confirm_password').fill('newPass123')
+    await page.getByRole('button', { name: 'Update password' }).click()
+    await expect(page.getByText('Current password is incorrect')).toBeVisible()
+
+    // Still signed in after a refresh, not sent to the login page
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible()
+  })
+
   test('walkthrough for the demo recording', async ({ page }) => {
     await page.goto('/login')
     await beat(page, 900)

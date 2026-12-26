@@ -78,7 +78,9 @@ def test_change_password_requires_correct_current_password(
         json={"current_password": "wrong-password", "new_password": "newpass123"},
         headers=auth_headers,
     )
-    assert response.status_code == 401
+    # a 401 would make the frontend sign the user out
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Current password is incorrect"
 
 
 def test_change_password_updates_credentials(client, test_user, auth_headers):

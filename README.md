@@ -29,7 +29,7 @@ A full-stack issue tracker built with **React** and **FastAPI**, backed by **Mon
 - **Admin-only protected issues** — sensitive issues are flagged `is_protected` and can only be deleted by an admin. Enforced server-side (see [Authorization](#authorization-the-interesting-part)).
 - **Comments** on individual issues.
 - **Search, filter, and sort** by text, status, label, priority, or due date.
-- **Pagination** — the API takes `skip`/`limit`; the dashboard pages through 6 at a time.
+- **Pagination** — the API takes `skip`/`limit`; the dashboard shows 6 at a time, and search, filters, and sorting cover every page.
 - **Stats page** — a MongoDB aggregation pipeline powers status/priority charts.
 - **Optimistic UI updates** — status changes apply instantly and roll back if the request fails.
 - **Overdue detection**, dark/light theme, toasts, empty states, and a 404 page.

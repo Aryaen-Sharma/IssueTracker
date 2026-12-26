@@ -419,13 +419,17 @@ def test_paging_through_shows_every_issue_once(client, auth_headers, page_size):
     assert len(seen) == len(set(seen)) == 10
 
 
-def test_page_is_20_issues_by_default(client, auth_headers):
+def test_page_is_20_issues_by_default_and_0_means_all(client, auth_headers):
     issue = {"title": "One more", "description": "d", "status": "Open"}
     for _ in range(15):
         client.post("/auth/createIssue", json=issue, headers=auth_headers)
 
     page = client.get("/auth/", headers=auth_headers).json()
     assert (page["total"], len(page["items"])) == (25, 20)
+
+    # the dashboard loads everything this way
+    everything = client.get("/auth/", params={"limit": 0}, headers=auth_headers).json()
+    assert len(everything["items"]) == 25
 
 
 @pytest.mark.parametrize("params", [{"skip": -1}, {"limit": -1}, {"skip": "two"}])

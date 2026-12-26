@@ -18,7 +18,6 @@ const Dashboard = () => {
   const { showToast } = useToast()
 
   const [issues, setIssues] = useState([])
-  const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
   const [loadingIssues, setLoadingIssues] = useState(false)
 
@@ -40,14 +39,13 @@ const Dashboard = () => {
   const [labelFilter, setLabelFilter] = useState('All')
   const [sortBy, setSortBy] = useState('newest')
 
-  const fetchIssues = async (targetPage = page) => {
+  // Loads every issue (limit 0 means no limit), so that search, filters and
+  // sorting cover all of them. Paging then happens here in the browser.
+  const fetchIssues = async () => {
     setLoadingIssues(true)
     try {
-      const response = await api.get('/auth/', {
-        params: { skip: targetPage * PAGE_SIZE, limit: PAGE_SIZE },
-      })
+      const response = await api.get('/auth/', { params: { limit: 0 } })
       setIssues(response.data.items)
-      setTotal(response.data.total)
     } catch (error) {
       console.error('Error fetching issues:', error.response?.data || error.message)
     } finally {
@@ -56,9 +54,8 @@ const Dashboard = () => {
   }
 
   useEffect(() => {
-    fetchIssues(page)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page])
+    fetchIssues()
+  }, [])
 
   const handleInputChange = (event) => {
     setFormData({ ...formData, [event.target.name]: event.target.value })
@@ -84,7 +81,7 @@ const Dashboard = () => {
       setFormData({ title: '', description: '', status: 'Open', priority: 'Medium', due_date: '', labels: '', assignee: '' })
       showToast('Issue created', 'success')
       setPage(0)
-      await fetchIssues(0)
+      await fetchIssues()
     } catch (error) {
       console.error('Error creating issue:', error.response?.data || error.message)
       setFormError('Could not create the issue. Please check the fields and try again.')
@@ -113,7 +110,7 @@ const Dashboard = () => {
     try {
       await api.delete(`/auth/${id}`)
       showToast('Issue deleted', 'success')
-      await fetchIssues(page)
+      await fetchIssues()
     } catch (error) {
       console.error('Error deleting issue:', error.response?.data || error.message)
       if (error.response?.status === 403) {
@@ -150,10 +147,13 @@ const Dashboard = () => {
       )
     }
 
+    // The API sends newest first. Reversing that, instead of comparing dates,
+    // also gets issues made on the same day in the right order.
+    if (sortBy === 'newest') return result
+    if (sortBy === 'oldest') return [...result].reverse()
+
     const priorityRank = { High: 3, Medium: 2, Low: 1 }
     result = [...result].sort((a, b) => {
-      if (sortBy === 'newest') return (b.created_at || '').localeCompare(a.created_at || '')
-      if (sortBy === 'oldest') return (a.created_at || '').localeCompare(b.created_at || '')
       if (sortBy === 'priority') return (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0)
       if (sortBy === 'due_date') return (a.due_date || '9999-99-99').localeCompare(b.due_date || '9999-99-99')
       return 0
@@ -162,7 +162,16 @@ const Dashboard = () => {
     return result
   }, [issues, searchTerm, statusFilter, labelFilter, sortBy])
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const totalPages = Math.max(1, Math.ceil(visibleIssues.length / PAGE_SIZE))
+  // Deleting or filtering can leave fewer pages than the one we were on.
+  const currentPage = Math.min(page, totalPages - 1)
+  const pageIssues = visibleIssues.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)
+
+  // Changing the search, a filter or the sort starts again from page 1.
+  const changeAndGoToFirstPage = (setter) => (event) => {
+    setter(event.target.value)
+    setPage(0)
+  }
 
   return (
     <div className="page">
@@ -271,24 +280,24 @@ const Dashboard = () => {
             className="input search-input"
             placeholder="Search issues…"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={changeAndGoToFirstPage(setSearchTerm)}
           />
 
-          <select className="input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select className="input" value={statusFilter} onChange={changeAndGoToFirstPage(setStatusFilter)}>
             <option value="All">All statuses</option>
             {STATUS_OPTIONS.map((option) => (
               <option key={option} value={option}>{option}</option>
             ))}
           </select>
 
-          <select className="input" value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)}>
+          <select className="input" value={labelFilter} onChange={changeAndGoToFirstPage(setLabelFilter)}>
             <option value="All">All labels</option>
             {allLabels.map((label) => (
               <option key={label} value={label}>{label}</option>
             ))}
           </select>
 
-          <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <select className="input" value={sortBy} onChange={changeAndGoToFirstPage(setSortBy)}>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="priority">By priority</option>
@@ -298,7 +307,7 @@ const Dashboard = () => {
 
         <div className="list-header">
           <h2>Issues ({visibleIssues.length})</h2>
-          <button className="btn btn-outline btn-sm" onClick={() => fetchIssues(page)} disabled={loadingIssues}>
+          <button className="btn btn-outline btn-sm" onClick={fetchIssues} disabled={loadingIssues}>
             {loadingIssues ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
@@ -313,7 +322,7 @@ const Dashboard = () => {
           </div>
         ) : (
           <div className="issue-list">
-            {visibleIssues.map((issue) => (
+            {pageIssues.map((issue) => (
               <div className={`issue-card ${issue.is_protected ? 'issue-card-protected' : ''}`} key={issue.id}>
                 <div className="issue-main">
                   {issue.is_protected && (
@@ -371,22 +380,22 @@ const Dashboard = () => {
           </div>
         )}
 
-        {total > PAGE_SIZE && (
+        {totalPages > 1 && (
           <div className="pagination">
             <button
               className="btn btn-outline btn-sm"
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-              disabled={page === 0 || loadingIssues}
+              onClick={() => setPage(currentPage - 1)}
+              disabled={currentPage === 0}
             >
               ← Previous
             </button>
             <span className="hint" style={{ margin: 0 }}>
-              Page {page + 1} of {totalPages}
+              Page {currentPage + 1} of {totalPages}
             </span>
             <button
               className="btn btn-outline btn-sm"
-              onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              disabled={page + 1 >= totalPages || loadingIssues}
+              onClick={() => setPage(currentPage + 1)}
+              disabled={currentPage + 1 >= totalPages}
             >
               Next →
             </button>

@@ -69,6 +69,37 @@ test.describe('Issue Tracker', () => {
     await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible()
   })
 
+  test('search, filters, sorting and the count cover every page', async ({ page }) => {
+    await signUp(page, newUsername())
+    const cards = page.locator('.issue-card')
+    const search = page.locator('.search-input')
+    const labels = page.locator('.controls-bar select').nth(1)
+    const sort = page.locator('.controls-bar select').nth(2)
+    const count = (n) => page.getByRole('heading', { name: `Issues (${n})` })
+    await expect(count(10)).toBeVisible()
+
+    // This sample issue is the oldest, so it starts out on page 2
+    const oldest = 'Fix login page overflow on mobile'
+    await expect(page.getByText(oldest)).toBeHidden()
+    await labels.selectOption('css')
+    await expect(count(1)).toBeVisible()
+    await expect(cards).toContainText([oldest])
+    await labels.selectOption('All')
+
+    await sort.selectOption('oldest')
+    await expect(cards.first()).toContainText(oldest)
+    await sort.selectOption('priority')
+    await expect(cards.getByText('High priority')).toHaveCount(4)
+
+    // Searching from page 2 goes back to page 1 of the results
+    await page.getByRole('button', { name: /next/i }).click()
+    await expect(page.getByText('Page 2 of 2')).toBeVisible()
+    await expect(cards).toHaveCount(4)
+    await search.fill('login')
+    await expect(count(1)).toBeVisible()
+    await expect(cards).toContainText([oldest])
+  })
+
   test('walkthrough for the demo recording', async ({ page }) => {
     await page.goto('/login')
     await beat(page, 900)

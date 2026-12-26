@@ -72,7 +72,7 @@
 
 .charts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 1rem;
 }
 
@@ -136,7 +136,6 @@
   font-weight: 600;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
-  margin-top: 0.4rem;
 }
 
 .priority-low { background-color: rgba(70, 192, 133, 0.15); color: var(--success); }
@@ -263,6 +262,8 @@ textarea.input {
 
 .comment-meta {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 0.25rem;
@@ -600,6 +601,7 @@ input, select {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
 }
 
 .issue-card-protected {
@@ -622,7 +624,8 @@ input, select {
 }
 
 .issue-main {
-  flex: 1;
+  /* the basis decides when .issue-side wraps under it on a phone */
+  flex: 1 1 20rem;
   min-width: 0;
 }
 
@@ -641,6 +644,7 @@ input, select {
 
 .issue-side {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   flex-shrink: 0;

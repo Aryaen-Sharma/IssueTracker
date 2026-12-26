@@ -11,6 +11,14 @@ const PRIORITY_OPTIONS = ['Low', 'Medium', 'High']
 const statusClass = (status) => `badge-${status.toLowerCase().replace(/\s+/g, '-')}`
 const isOverdue = (issue) => issue.due_date && issue.status !== 'Closed' && issue.due_date < new Date().toISOString().slice(0, 10)
 
+// Old comments can have no time; show nothing instead of Invalid Date
+const formatTime = (value) => {
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime())
+    ? date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : ''
+}
+
 const IssueDetail = () => {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -222,20 +230,22 @@ const IssueDetail = () => {
                   </div>
                 )}
                 <h2 style={{ marginBottom: '0.35rem' }}>{issue.title}</h2>
-                <span className={`badge-select-static ${statusClass(issue.status)}`}>{issue.status}</span>
-                <span className={`priority-tag priority-${(issue.priority || 'Medium').toLowerCase()}`} style={{ marginLeft: '0.5rem' }}>
-                  {issue.priority || 'Medium'} priority
-                </span>
-                {issue.due_date && (
-                  <span className={`due-tag ${isOverdue(issue) ? 'due-overdue' : ''}`} style={{ marginLeft: '0.5rem' }}>
-                    {isOverdue(issue) ? 'Overdue: ' : 'Due '}{issue.due_date}
+                <div className="issue-tags">
+                  <span className={`badge-select-static ${statusClass(issue.status)}`}>{issue.status}</span>
+                  <span className={`priority-tag priority-${(issue.priority || 'Medium').toLowerCase()}`}>
+                    {issue.priority || 'Medium'} priority
                   </span>
-                )}
-                {issue.assignee && (
-                  <span className="assignee-tag" style={{ marginLeft: '0.5rem' }}>👤 {issue.assignee}</span>
-                )}
+                  {issue.due_date && (
+                    <span className={`due-tag ${isOverdue(issue) ? 'due-overdue' : ''}`}>
+                      {isOverdue(issue) ? 'Overdue: ' : 'Due '}{issue.due_date}
+                    </span>
+                  )}
+                  {issue.assignee && (
+                    <span className="assignee-tag">👤 {issue.assignee}</span>
+                  )}
+                </div>
                 {(issue.labels || []).length > 0 && (
-                  <div style={{ marginTop: '0.5rem' }}>
+                  <div className="issue-tags">
                     {issue.labels.map((label) => (
                       <span className="label-tag" key={label}>{label}</span>
                     ))}
@@ -275,7 +285,7 @@ const IssueDetail = () => {
                   <div className="comment" key={index}>
                     <div className="comment-meta">
                       <strong>{comment.author}</strong>
-                      <span className="hint" style={{ margin: 0 }}>{comment.created_at}</span>
+                      <span className="hint" style={{ margin: 0 }}>{formatTime(comment.created_at)}</span>
                     </div>
                     <p className="comment-body">{comment.body}</p>
                   </div>

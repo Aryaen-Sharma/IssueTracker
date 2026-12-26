@@ -100,6 +100,30 @@ test.describe('Issue Tracker', () => {
     await expect(cards).toContainText([oldest])
   })
 
+  test('fits a phone screen without sideways scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await signUp(page, newUsername())
+    const scrollWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
+
+    const firstMain = page.locator('.issue-main').first()
+    await expect(firstMain).toBeVisible()
+    const box = await firstMain.boundingBox()
+    expect(box.width).toBeGreaterThanOrEqual(250)
+    expect(await scrollWidth()).toBeLessThanOrEqual(375)
+
+    await page.locator('.issue-card').first().getByRole('link', { name: 'View' }).click()
+    await expect(page.getByRole('heading', { name: /Comments/ })).toBeVisible()
+    expect(await scrollWidth()).toBeLessThanOrEqual(375)
+
+    await page.getByRole('link', { name: 'Stats' }).click()
+    await expect(page.locator('.chart-panel').first()).toBeVisible()
+    expect(await scrollWidth()).toBeLessThanOrEqual(375)
+
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible()
+    expect(await scrollWidth()).toBeLessThanOrEqual(375)
+  })
+
   test('walkthrough for the demo recording', async ({ page }) => {
     await page.goto('/login')
     await beat(page, 900)

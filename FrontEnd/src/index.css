@@ -344,8 +344,10 @@ input, select {
 
 .topbar {
   display: flex;
+  flex-wrap: wrap; /* on a phone the buttons go under the title */
   align-items: center;
   justify-content: space-between;
+  gap: 0.6rem;
   padding: 0.9rem 1.5rem;
   background-color: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -365,6 +367,7 @@ input, select {
 
 .topbar-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 

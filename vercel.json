@@ -1,7 +1,8 @@
 {
   "services": {
     "frontend": {
-      "root": "FrontEnd/"
+      "root": "FrontEnd/",
+      "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
     },
     "backend": {
       "root": "Backend/",

@@ -25,6 +25,12 @@ test.describe('Issue Tracker', () => {
     await expect(page.getByText(/Page 1 of 2/)).toBeVisible()
   })
 
+  test('a guest gets in with one click and sees sample issues', async ({ page }) => {
+    await page.goto('/login')
+    await page.getByRole('button', { name: /try it as a guest/i }).click()
+    await expect(page.locator('.issue-card')).toHaveCount(6)
+  })
+
   test('protected issues cannot be deleted until admin mode is enabled', async ({ page }) => {
     await signUp(page, newUsername())
 

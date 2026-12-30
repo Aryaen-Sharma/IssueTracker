@@ -5,6 +5,10 @@ import GitHubLink from '../components/GitHubLink'
 import { useAuth } from '../context/useAuth'
 import { useToast } from '../context/useToast'
 
+// A guest is a normal new account with a random name and password, so every
+// visitor gets their own sample issues and can't touch anyone else's.
+const randomText = () => crypto.randomUUID().replaceAll('-', '')
+
 const AuthPage = () => {
   const { isLoggedIn, login } = useAuth()
   const { showToast } = useToast()
@@ -25,17 +29,12 @@ const AuthPage = () => {
 
   if (isLoggedIn) return <Navigate to="/" replace />
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
+  const enter = async (username, password, { isSignup, message }) => {
     setError('')
     setLoading(true)
-
-    const username = event.target.username.value
-    const password = event.target.password.value
-
     try {
-      await login(username, password, { isSignup: mode === 'signup' })
-      showToast(mode === 'signup' ? `Welcome, ${username}!` : 'Welcome back!', 'success')
+      await login(username, password, { isSignup })
+      showToast(message, 'success')
       navigate('/')
     } catch (err) {
       setError(err.response?.data?.detail || 'Something went wrong. Please try again.')
@@ -43,6 +42,22 @@ const AuthPage = () => {
       setLoading(false)
     }
   }
+
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    const username = event.target.username.value
+    const isSignup = mode === 'signup'
+    enter(username, event.target.password.value, {
+      isSignup,
+      message: isSignup ? `Welcome, ${username}!` : 'Welcome back!',
+    })
+  }
+
+  const enterAsGuest = () =>
+    enter(`guest_${randomText().slice(0, 10)}`, randomText(), {
+      isSignup: true,
+      message: "You're in as a guest, with sample issues to try",
+    })
 
   return (
     <div className="auth-screen">
@@ -58,6 +73,11 @@ const AuthPage = () => {
             everything, but older accounts won't work and anything you add will be cleared later.
           </div>
         )}
+
+        <button type="button" className="btn btn-primary btn-block" onClick={enterAsGuest} disabled={loading}>
+          {loading ? 'Please wait…' : 'Try it as a guest'}
+        </button>
+        <p className="auth-or">or use an account</p>
 
         <form onSubmit={handleSubmit}>
           <div className="field">
@@ -89,7 +109,7 @@ const AuthPage = () => {
 
           {error && <div className="alert alert-danger">{error}</div>}
 
-          <button type="submit" className="btn btn-primary btn-block" style={{ marginTop: '1.25rem' }} disabled={loading}>
+          <button type="submit" className="btn btn-outline btn-block" style={{ marginTop: '1.25rem' }} disabled={loading}>
             {loading ? 'Please wait…' : mode === 'login' ? 'Log In' : 'Sign Up'}
           </button>
         </form>
